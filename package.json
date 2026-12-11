@@ -1,0 +1,12 @@
+{
+  "name": "amer-karim-flashcards",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Flashcard trainer: Leitner boxes, due dates, progress and CSV import and export, by Amer Karim",
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test"
+  },
+  "license": "MIT",
+  "author": "Amer Karim"
+}

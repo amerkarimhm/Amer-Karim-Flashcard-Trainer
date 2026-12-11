@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Amer Karim — Flashcard Trainer</title>
+<style>
+:root{--ink:#13212c;--muted:#5b7085;--line:#d8e1e8;--bg:#f5f8fa;--accent:#0b6f9c;--warn:#a3231b;--ok:#1c7c54}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;color:var(--ink);background:var(--bg);line-height:1.6}
+header{background:var(--ink);color:#fff;padding:18px 20px}
+header h1{margin:0;font-size:1.25rem}
+header p{margin:4px 0 0;color:#b9cddc;font-size:.9rem}
+main{max-width:920px;margin:0 auto;padding:18px}
+section{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+h2{margin:0 0 10px;font-size:1.05rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+label{display:block;font-weight:600;font-size:.88rem;margin-bottom:4px}
+input,textarea{width:100%;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fbfdfe}
+textarea{min-height:90px;resize:vertical}
+.hint{color:var(--muted);font-size:.82rem;margin:6px 0 0}
+button{font:inherit;font-weight:600;background:var(--accent);color:#fff;border:0;border-radius:8px;padding:9px 18px;cursor:pointer;margin:2px}
+button.alt{background:#5b7085}
+button.good{background:var(--ok)}
+button.bad{background:var(--warn)}
+table{width:100%;border-collapse:collapse;font-size:.92rem;margin-top:8px}
+th,td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:right}
+td.num{font-family:ui-monospace,Menlo,Consolas,monospace;direction:ltr;text-align:left}
+.card{background:#f0f7fb;border:1px solid var(--line);border-radius:10px;padding:22px;text-align:center;margin-top:10px}
+.card .front{font-size:1.25rem;font-weight:700}
+.card .back{font-size:1.1rem;margin-top:12px;color:var(--accent)}
+.err{color:var(--warn);font-weight:600}
+footer{color:var(--muted);font-size:.82rem;text-align:center;padding:8px 0 24px}
+</style>
+<header>
+  <h1>Amer Karim — Flashcard Trainer</h1>
+  <p>بطاقات مراجعة بصناديق لايتنر: البطاقة اللي تعرفها بتبعد، واللي تغلط فيها بترجع بكرة</p>
+</header>
+<main>
+<section>
+  <h2>1) المراجعة</h2>
+  <div id="due"></div>
+  <div id="cardbox"></div>
+  <p style="margin-top:12px">
+    <button class="good" onclick="answer(true)">عرفتها</button>
+    <button class="bad" onclick="answer(false)">غلطت</button>
+    <button class="alt" onclick="reveal()">اعرض الإجابة</button>
+    <button class="alt" onclick="skip()">البطاقة اللي بعدها</button>
+  </p>
+  <div id="pout"></div>
+</section>
+
+<section>
+  <h2>2) أضف بطاقات</h2>
+  <div class="grid">
+    <div><label for="front">الوش (السؤال)</label><input id="front" placeholder="قانون بويل"></div>
+    <div><label for="back">الضهر (الإجابة)</label><input id="back" placeholder="p1 V1 = p2 V2"></div>
+  </div>
+  <p style="margin-top:12px"><button onclick="addCard()">ضيف البطاقة</button></p>
+  <div id="aout"></div>
+</section>
+
+<section>
+  <h2>3) كل البطاقات</h2>
+  <div id="all"></div>
+  <p style="margin-top:12px"><button class="alt" onclick="exportCsv()">نزّل CSV</button><button class="alt" onclick="clearAll()">امسح الكل</button></p>
+</section>
+
+<section>
+  <h2>4) استورد بطاقات من CSV</h2>
+  <div class="grid">
+    <div><label for="csv">الصق محتوى الملف (front,back)</label><textarea id="csv" placeholder="front,back&#10;قانون بويل,p1 V1 = p2 V2"></textarea></div>
+  </div>
+  <p class="hint">السطر الأول ممكن يكون عنوان، والملف اللي نزّلته من الأداة يشتغل زي ما هو.</p>
+  <p style="margin-top:12px"><button onclick="importCsv()">استورد</button></p>
+  <div id="iout"></div>
+</section>
+<footer>Amer Karim · بطاقات المراجعة · البطاقات محفوظة في المتصفح على جهازك</footer>
+</main>
+<script src="lib.js"></script>
+<script>
+var KEY = 'amer-karim-flashcards';
+var cards = load();
+var current = null;
+var revealed = false;
+
+function load() {
+  try {
+    var raw = localStorage.getItem(KEY);
+    if (!raw) return seed();
+    var list = JSON.parse(raw);
+    return Array.isArray(list) ? list : seed();
+  } catch (e) { return seed(); }
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(cards)); } catch (e) {} }
+function seed() {
+  return [
+    Flashcards.card('قانون بويل', 'p1 V1 = p2 V2 عند ثبات درجة الحرارة'),
+    Flashcards.card('قانون شارل', 'V1 / T1 = V2 / T2 عند ثبات الضغط'),
+    Flashcards.card('الحجم المولي عند STP', '22.414 لتر لكل مول'),
+    Flashcards.card('عدد أفوجادرو', '6.02 × 10^23 جزيء في المول')
+  ];
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+
+function render() {
+  var due = Flashcards.dueCards(cards);
+  document.getElementById('due').innerHTML = '<p class="hint">عدد البطاقات المستحقة الآن: <strong>' + due.length + '</strong> من ' + cards.length + '</p>';
+  var box = document.getElementById('cardbox');
+  if (!current) {
+    box.innerHTML = '<p class="hint">اضغط «البطاقة اللي بعدها» تبدأ، أو ضيف بطاقات الأول.</p>';
+  } else {
+    box.innerHTML = '<div class="card"><div class="front">' + esc(current.front) + '</div>' +
+      (revealed ? '<div class="back">' + esc(current.back) + '</div>' : '<div class="back">— اضغط «اعرض الإجابة» —</div>') +
+      '</div><p class="hint">الصندوق ' + current.box + ' · اتشافت ' + (current.seen || 0) + ' مرة</p>';
+  }
+  try {
+    var p = Flashcards.progress(cards);
+    document.getElementById('pout').innerHTML = '<p class="hint">مراجعات: ' + p.seen + ' · صح: ' + p.right + ' · دقة: ' + (p.accuracy === null ? '-' : Math.round(p.accuracy * 100) + '%') + ' · اتقنتها: ' + p.mastered + '</p>';
+  } catch (e) { document.getElementById('pout').innerHTML = ''; }
+
+  var rows = cards.map(function (c, i) {
+    var due = !c.due || c.due <= Date.now() ? 'مستحقة' : new Date(c.due).toLocaleDateString('ar-EG');
+    return '<tr><td>' + esc(c.front) + '</td><td>' + esc(c.back) + '</td><td class="num">' + c.box + '</td><td class="num">' + due + '</td></tr>';
+  });
+  document.getElementById('all').innerHTML = rows.length
+    ? '<table><tr><th>الوش</th><th>الضهر</th><th>الصندوق</th><th>مستحقة</th></tr>' + rows.join('') + '</table>'
+    : '<p class="hint">مفيش بطاقات لسه.</p>';
+}
+
+function nextCard() {
+  var due = Flashcards.dueCards(cards);
+  var pool = due.length ? due : cards;
+  if (!pool.length) { current = null; return; }
+  var pick = pool[Math.floor(Math.random() * pool.length)];
+  current = cards.filter(function (c) { return c.front === pick.front && c.back === pick.back; })[0] || pick;
+  revealed = false;
+}
+function skip() { nextCard(); render(); }
+function reveal() { if (current) { revealed = true; render(); } }
+function answer(correct) {
+  if (!current) return;
+  var updated = Flashcards.review(current, correct);
+  cards = cards.map(function (c) { return (c.front === current.front && c.back === current.back) ? updated : c; });
+  save();
+  nextCard();
+  render();
+}
+function addCard() {
+  try {
+    var c = Flashcards.card(document.getElementById('front').value, document.getElementById('back').value);
+    cards.push(c); save();
+    document.getElementById('front').value = ''; document.getElementById('back').value = '';
+    document.getElementById('aout').innerHTML = '<p class="hint">اتضافت: ' + esc(c.front) + '</p>';
+    render();
+  } catch (e) { document.getElementById('aout').innerHTML = '<p class="err">' + e.message + '</p>'; }
+}
+function exportCsv() {
+  var blob = new Blob([Flashcards.toCsv(cards)], { type: 'text/csv;charset=utf-8' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'amer-karim-flashcards.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function clearAll() {
+  if (!confirm('تمسح كل البطاقات من المتصفح؟')) return;
+  cards = []; current = null; save(); render();
+}
+function importCsv() {
+  try {
+    var parsed = Flashcards.parseCsv(document.getElementById('csv').value);
+    var known = {};
+    cards.forEach(function (c) { known[c.front + '|' + c.back] = true; });
+    var added = 0;
+    parsed.forEach(function (c) {
+      if (!known[c.front + '|' + c.back]) { cards.push(c); known[c.front + '|' + c.back] = true; added++; }
+    });
+    save(); render();
+    document.getElementById('iout').innerHTML = '<p class="hint">اتضاف ' + added + ' بطاقة، واتجاهل ' + (parsed.length - added) + ' مكررة.</p>';
+  } catch (e) { document.getElementById('iout').innerHTML = '<p class="err">' + e.message + '</p>'; }
+}
+
+nextCard();
+render();
+</script>
+</html>
